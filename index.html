@@ -352,7 +352,7 @@ window.__K3_START = function () {
     const TYPE_CHIP = { cash: "Готівка", bank: "Банківські", card: "Картки", deposit: "Депозити", invest: "Інвестиції", other: "Інше" };
     // On touch screens the native HTML5 drag (long-press on a draggable element) hijacks the
     // gesture and fires touchcancel, killing our custom reorder — so draggable is desktop-only.
-    const K3_BUILD = "2026-11-17.4"; // bump on every release; shown in Settings footer
+    const K3_BUILD = "2026-11-25.1"; // bump on every release; shown in Settings footer
     const TOUCH_DEVICE = typeof window !== "undefined" && ("ontouchstart" in window || ((typeof navigator !== "undefined" && navigator.maxTouchPoints) || 0) > 0);
     /* Hold-to-drag reordering (touch + mouse), shared by the home carousel, categories and projects.
        Same approach as the type-chip reordering in AccountsView: a long press "arms" the drag
@@ -1311,6 +1311,7 @@ window.__K3_START = function () {
         "Гаманець не порожній — спершу перенесіть монети": "Wallet isn't empty — move the coins first",
         "Гаманець видалено": "Wallet deleted",
         "Гаманець додано": "Wallet added",
+        "Гаманець із такою назвою вже є — використовую його": "A wallet with this name already exists — using it",
         "+ Гаманець": "+ Wallet",
         "Гаманці": "Wallets",
         "за курсом на день кожної операції — зафіксована вартість не «пливе» при подальших змінах курсів.": "at the rate on each transaction's date — the locked-in value doesn't drift when rates change later.",
@@ -2514,6 +2515,46 @@ window.__K3_START = function () {
         }
         if (s && Array.isArray(s.loans)) {
             s.loans = s.loans.map(function (l) { return l.direction ? l : Object.assign({}, l, { direction: "out" }); });
+        }
+        // Гаманці-двійники з однаковою назвою зливаються в один: для користувача
+        // назва і є гаманець, а нерозрізнимі «B» і «B» лише розривають монети на
+        // транші, які не можна обміняти одним рухом.
+        if (s && Array.isArray(s.cryptoWallets) && s.cryptoWallets.length > 1) {
+            const canonW = {};
+            const remapW = {};
+            const keepW = [];
+            s.cryptoWallets.forEach(function (w) {
+                const key = String(w.name || "").trim().toLowerCase();
+                if (!key) {
+                    keepW.push(w);
+                    return;
+                }
+                const c = canonW[key];
+                if (c)
+                    remapW[w.id] = c.id;
+                else {
+                    canonW[key] = w;
+                    keepW.push(w);
+                }
+            });
+            if (Object.keys(remapW).length) {
+                s.cryptoWallets = keepW;
+                if (Array.isArray(s.crypto))
+                    s.crypto = s.crypto.map(function (h) { return remapW[h.walletId] ? Object.assign({}, h, { walletId: remapW[h.walletId] }) : h; });
+                if (Array.isArray(s.transactions))
+                    s.transactions = s.transactions.map(function (t) {
+                        if (!remapW[t.walletId] && !remapW[t.fromWalletId] && !remapW[t.toWalletId])
+                            return t;
+                        const c2 = Object.assign({}, t);
+                        if (remapW[c2.walletId])
+                            c2.walletId = remapW[c2.walletId];
+                        if (remapW[c2.fromWalletId])
+                            c2.fromWalletId = remapW[c2.fromWalletId];
+                        if (remapW[c2.toWalletId])
+                            c2.toWalletId = remapW[c2.toWalletId];
+                        return c2;
+                    });
+            }
         }
         // Дублікати крипто-записів (та сама монета в тому самому гаманці) зливаються
         // в один рядок: старі версії оновлювали всі записи монети одразу і могли
@@ -4444,6 +4485,13 @@ window.__K3_START = function () {
             const nm = String(name || "").trim();
             if (!nm)
                 return null;
+            // Назва — єдиний ідентифікатор гаманця для користувача: другий «B»
+            // лише розірве монети на нерозрізнимі транші. Повертаємо наявний.
+            const dup = cryptoWallets.find((w0) => String(w0.name || "").trim().toLowerCase() === nm.toLowerCase());
+            if (dup) {
+                notify(tr("Гаманець із такою назвою вже є — використовую його"));
+                return dup;
+            }
             const w = { id: uid("cw"), name: nm };
             update({ cryptoWallets: [...cryptoWallets, w] });
             notify(tr("Гаманець додано"));
