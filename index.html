@@ -352,7 +352,7 @@ window.__K3_START = function () {
     const TYPE_CHIP = { cash: "Готівка", bank: "Банківські", card: "Картки", deposit: "Депозити", invest: "Інвестиції", other: "Інше" };
     // On touch screens the native HTML5 drag (long-press on a draggable element) hijacks the
     // gesture and fires touchcancel, killing our custom reorder — so draggable is desktop-only.
-    const K3_BUILD = "2026-11-25.1"; // bump on every release; shown in Settings footer
+    const K3_BUILD = "2026-12-03.1"; // bump on every release; shown in Settings footer
     const TOUCH_DEVICE = typeof window !== "undefined" && ("ontouchstart" in window || ((typeof navigator !== "undefined" && navigator.maxTouchPoints) || 0) > 0);
     /* Hold-to-drag reordering (touch + mouse), shared by the home carousel, categories and projects.
        Same approach as the type-chip reordering in AccountsView: a long press "arms" the drag
@@ -2084,6 +2084,19 @@ window.__K3_START = function () {
         "Частково повернена": "Partly returned",
         "Частково погашена": "Partly repaid",
         "Часті запитання": "FAQ",
+        "Імпорт виписки": "Statement import",
+        "Завантажте CSV- чи Excel-виписку, або вставте текст із PDF чи MT940 — застосунок сам розпізнає операції й розкладе витрати за категоріями.": "Upload a CSV or Excel statement, or paste text from a PDF or MT940 — the app detects transactions and categorizes expenses automatically.",
+        "Файл виписки (CSV / Excel)": "Statement file (CSV / Excel)",
+        "Або вставте текст виписки (PDF / MT940)": "Or paste statement text (PDF / MT940)",
+        "Відкрийте PDF, виділіть увесь текст, скопіюйте і вставте сюди": "Open the PDF, select all text, copy it and paste here",
+        "Розпізнати текст": "Parse text",
+        "Вставлений текст": "Pasted text",
+        "Не вдалося розпізнати текст. Скопіюйте таблицю операцій із PDF-виписки або вміст MT940-файлу повністю.": "Could not parse the text. Copy the transactions table from the PDF statement or the full MT940 file.",
+        "Вивантажте виписку у форматі CSV або Excel із застосунку чи сайту банку. В Історії натисніть «Імпорт», оберіть рахунок і файл. Дата, сума й опис розпізнаються автоматично, витрати розкладаються за категоріями, можливі дублікати позначаються — перевірте список і натисніть «Імпортувати». PDF та MT940 теж підтримуються — через вставку тексту, див. сусідні питання.": "Export a CSV or Excel statement from your bank's app or website. In History tap \"Import\", pick the account and the file. Date, amount and description are detected automatically, expenses are categorized and possible duplicates flagged — review the list and tap \"Import\". PDF and MT940 are supported too — via pasted text, see the questions nearby.",
+        "Як імпортувати PDF-виписку?": "How do I import a PDF statement?",
+        "Відкрийте PDF-виписку, виділіть увесь текст (Ctrl/Cmd+A або «Вибрати все»), скопіюйте та вставте в поле «Або вставте текст виписки» в Імпорті, потім натисніть «Розпізнати текст». Застосунок знайде рядки з датою і сумою, баланс наприкінці рядка відкине, а контрагента з наступного рядка додасть в опис. Якщо PDF — скан (фотографія сторінок), текстового шару в ньому немає, тож скопіювати не вийде — попросіть у банку CSV, Excel або MT940.": "Open the PDF statement, select all text (Ctrl/Cmd+A or \"Select all\"), copy it and paste into the \"Or paste statement text\" field in Import, then tap \"Parse text\". The app finds lines with a date and an amount, drops the trailing balance, and appends the counterparty from the next line to the description. If the PDF is a scan (photos of pages), it has no text layer to copy — ask your bank for CSV, Excel or MT940.",
+        "Що таке MT940 і чи підтримується цей формат?": "What is MT940 and is it supported?",
+        "MT940 — міжнародний SWIFT-формат текстових виписок, його вивантажує більшість європейських банків (шукайте «SWIFT / MT940» в інтернет-банку). Це текстовий файл із тегами: :61: — дата й сума операції, :86: — опис. Відкрийте файл у будь-якому редакторі, скопіюйте вміст і вставте в те саме поле «Або вставте текст виписки» — застосунок розпізнає формат автоматично.": "MT940 is the international SWIFT format for text statements, exported by most European banks (look for \"SWIFT / MT940\" in your online banking). It is a plain text file with tags: :61: — transaction date and amount, :86: — description. Open the file in any editor, copy its contents and paste into the same \"Or paste statement text\" field — the app detects the format automatically.",
         "Пошук монети…": "Search coin…",
         "Нічого не знайдено": "Nothing found",
         "Оберіть": "Choose",
@@ -3457,7 +3470,7 @@ window.__K3_START = function () {
             { q: tr("Рахунки та субрахунки"), a: tr("Рахунок — це контейнер (картка, готівка, депозит). Усередині — валютні субрахунки з власними назвами (напр. «Основний», «Заначка»). Додайте тег банку, щоб згрупувати кілька карток одного банку.") },
             { q: tr("Операції"), a: tr("Додавайте доходи й витрати кнопками на головному екрані. Промахнулись кнопкою — тип «Витрата/Дохід» перемикається прямо у формі. Категорія підставляється сама з опису (застосунок вчиться з вашої історії), під рахунком видно баланс після операції, а курс валюти фіксується на момент операції — зміна курсу не змінює минулі суми. Поле суми розуміє вирази: наберіть 25*20 — і сума порахується сама.") },
             { q: tr("Регулярні та заплановані платежі"), a: tr("У формі операції є два чекбокси. «Повторювати» створює правило з періодичністю (щодня, щотижня, щомісяця, двічі на місяць, щокварталу, щороку) і за замовчуванням проводить цю операцію як першу — це вимикається галочкою «Провести цю операцію зараз». «Запланувати» нічого не проводить: у день платежу на головному зʼявиться картка «Провести». Прострочені платежі рахуються червоним бейджем, майбутні сховані за «Більше платежів», а керування списками — за іконкою годинника.") },
-            { q: tr("Імпорт виписки (CSV)"), a: tr("Історія → «Імпорт» (або Налаштування → «Імпорт виписки»). Оберіть рахунок і CSV-файл — застосунок сам розпізнає колонки, розкладе операції за категоріями (включно з підкатегоріями) й позначить можливі дублікати. Сумнівним рядкам поставте позначку ❗ — після імпорту знайдете їх фільтром в Історії.") },
+            { q: tr("Імпорт виписки"), a: tr("Історія → «Імпорт» (або Налаштування → «Імпорт виписки»). Оберіть рахунок і CSV-файл — застосунок сам розпізнає колонки, розкладе операції за категоріями (включно з підкатегоріями) й позначить можливі дублікати. Сумнівним рядкам поставте позначку ❗ — після імпорту знайдете їх фільтром в Історії.") },
             { q: tr("Купівля та продаж крипто"), a: tr("Крипто-портфель → «Купити / Продати» або «Своп». Введіть суму, що реально пішла з рахунку, і кількість отриманих монет — курс із комісією порахується сам і порівняється з ринковим. У свопі можна вписати ціну свого біржового ордера — отримана кількість перерахується, а різниця з ринком запишеться як профіт/лос свопу.") },
             { q: tr("Перекази та обмін валют"), a: tr("«Переказ» — між своїми рахунками. «Обмін валют» — між різними валютами за вашим курсом; баланси перерахуються автоматично.") },
             { q: tr("Підкатегорії"), a: tr("Кожна категорія може мати один рівень підкатегорій (напр. «Авто» → «Пальне»). У формі операції вони зʼявляються чипами під категорією, а «+ Підкатегорія» створює нову на льоту. В аналітиці підкатегорії згортаються в батьківську (тап розгортає деталізацію), обрати їх можна і в імпорті, фільтрах, регулярних та запланованих платежах.") },
@@ -3480,7 +3493,9 @@ window.__K3_START = function () {
             { q: tr("Як додати свою категорію?"), a: tr("Налаштування → «Керувати категоріями» → «Нова категорія». Оберіть тип, іконку, колір і за бажанням місячний ліміт.") },
             { q: tr("Як налаштувати PIN-код?"), a: tr("Налаштування → блок «PIN-код» → «Встановити PIN». Далі оберіть, коли його запитувати.") },
             { q: tr("Як оновити курси валют?"), a: tr("Налаштування → блок курсів → «Оновити курси онлайн». Валюти з позначкою «Вручну» залишаться незмінними.") },
-            { q: tr("Як імпортувати виписку з банку?"), a: tr("Вивантажте виписку у форматі CSV із застосунку чи сайту банку. В Історії натисніть «Імпорт», оберіть рахунок і файл. Дата, сума й опис розпізнаються автоматично, витрати розкладаються за категоріями, можливі дублікати позначаються — перевірте список і натисніть «Імпортувати».") },
+            { q: tr("Як імпортувати виписку з банку?"), a: tr("Вивантажте виписку у форматі CSV або Excel із застосунку чи сайту банку. В Історії натисніть «Імпорт», оберіть рахунок і файл. Дата, сума й опис розпізнаються автоматично, витрати розкладаються за категоріями, можливі дублікати позначаються — перевірте список і натисніть «Імпортувати». PDF та MT940 теж підтримуються — через вставку тексту, див. сусідні питання.") },
+            { q: tr("Як імпортувати PDF-виписку?"), a: tr("Відкрийте PDF-виписку, виділіть увесь текст (Ctrl/Cmd+A або «Вибрати все»), скопіюйте та вставте в поле «Або вставте текст виписки» в Імпорті, потім натисніть «Розпізнати текст». Застосунок знайде рядки з датою і сумою, баланс наприкінці рядка відкине, а контрагента з наступного рядка додасть в опис. Якщо PDF — скан (фотографія сторінок), текстового шару в ньому немає, тож скопіювати не вийде — попросіть у банку CSV, Excel або MT940.") },
+            { q: tr("Що таке MT940 і чи підтримується цей формат?"), a: tr("MT940 — міжнародний SWIFT-формат текстових виписок, його вивантажує більшість європейських банків (шукайте «SWIFT / MT940» в інтернет-банку). Це текстовий файл із тегами: :61: — дата й сума операції, :86: — опис. Відкрийте файл у будь-якому редакторі, скопіюйте вміст і вставте в те саме поле «Або вставте текст виписки» — застосунок розпізнає формат автоматично.") },
             { q: tr("Як купити USDT за готівку?"), a: tr("Крипто-портфель → «Купити / Продати» → оберіть USDT і готівковий рахунок. Впишіть, скільки віддали (напр. 1000 USD) і скільки монет отримали (напр. 995 USDT) — застосунок спише кошти, додасть монети в портфель і покаже ваш курс проти ринкового.") },
             { q: tr("Чому нова операція не зверху?"), a: tr("Операції сортуються за датою. Переконайтесь, що дата — сьогодні; операції одного дня показуються найновішою згори.") },
             { q: tr("Кілька карток одного банку?"), a: tr("Створіть окремий рахунок для кожної картки й впишіть однаковий «Банк» — вони позначаться тегом банку.") },
@@ -8850,11 +8865,128 @@ window.__K3_START = function () {
             cat: catCi,
         };
     }
+    // --- Вставлений текст виписки (PDF або MT940) ---
+    // PDF не має табличної структури, тож користувач копіює текст виписки,
+    // а ми евристично збираємо операції: рядок, що починається з дати і має
+    // грошові групи "CUR ±сума" — початок операції. Якщо у документі такі
+    // рядки мають ДВІ групи (сума + баланс, як у ZEN/Wise), останню групу
+    // (баланс) ігноруємо, а рядок з датою і однією групою вважаємо
+    // продовженням (друга валюта обміну). Перший змістовний рядок після
+    // початку операції (контрагент/магазин) доклеюється в опис.
+    function parsePastedStatement(text) {
+        const src = String(text || "").replace(/\r/g, "");
+        if (!src.trim())
+            return [];
+        if (/:61:\d{6}/.test(src))
+            return parseMT940(src);
+        const lines = src.split("\n");
+        const dateRe = /^\s*(\d{1,2}[.\/\-]\d{1,2}[.\/\-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}\s+[A-Za-zЀ-ӿ]{3,}\.?\s+\d{4}|[A-Za-z]{3,}\.?\s+\d{1,2},?\s+\d{4})/;
+        const moneyRe = /([A-Z]{3})\s*([+\-−]?\d[\d   ]*(?:[.,]\d{1,2})?)(?![\d.,])/g;
+        const parseLine = (line) => {
+            const dm = dateRe.exec(line);
+            const iso = dm ? parseDateCell(dm[1]) : null;
+            // dm[0] включає початкові пробіли/розрив сторінки (\s*), dm[1] — лише дату
+            const rest = iso ? line.slice(dm.index + dm[0].length) : line;
+            const groups = [];
+            let mm, firstIdx = -1;
+            moneyRe.lastIndex = 0;
+            while ((mm = moneyRe.exec(rest))) {
+                if (firstIdx < 0)
+                    firstIdx = mm.index;
+                groups.push(mm[2]);
+            }
+            const desc = (firstIdx >= 0 ? rest.slice(0, firstIdx) : rest).trim();
+            return { iso, dateRaw: iso ? dm[1].trim() : "", groups, desc };
+        };
+        const parsed = lines.map(parseLine);
+        let two = 0, one = 0;
+        parsed.forEach((p) => { if (p.iso && p.groups.length >= 2) two++; else if (p.iso && p.groups.length === 1) one++; });
+        const balanceMode = two > 0 && two >= one;
+        const need = balanceMode ? 2 : 1;
+        const junk = (t) => !t || t.length < 3 || t.indexOf("=") >= 0 || /^\d+\s+of\s+\d+$/i.test(t) || /[A-Z]{2}\d{2}[A-Z0-9]{8,}/.test(t) || (/DATE/.test(t) && /(AMOUNT|BALANCE)/.test(t));
+        const rows = [];
+        let cur = null, extra = 0;
+        const flush = () => { if (cur) rows.push([cur.date, cur.amount, cur.desc.slice(0, 90)]); cur = null; };
+        for (let i = 0; i < parsed.length; i++) {
+            const p = parsed[i];
+            if (!p.desc && !p.groups.length && !p.iso) {
+                // порожній рядок — межа між операціями
+                flush();
+                extra = 0;
+                continue;
+            }
+            if (p.iso && p.groups.length >= need) {
+                flush();
+                const amt = parseAmountCell(p.groups[0]);
+                if (amt === null)
+                    continue;
+                cur = { date: p.dateRaw, amount: String(amt), desc: p.desc };
+                extra = 0;
+                continue;
+            }
+            if (cur && extra < 1) {
+                const t = p.desc.replace(/\s+/g, " ").trim();
+                if (!junk(t)) {
+                    cur.desc = cur.desc ? cur.desc + " · " + t : t;
+                    extra++;
+                }
+            }
+        }
+        flush();
+        return rows;
+    }
+    // MT940 (SWIFT): :61:РРММДД[ММДД](R)D/C[літера]сума — операція, :86: — опис
+    // (службові розділювачі ?NN прибираємо). R перед D/C — сторно, знак навпаки.
+    function parseMT940(src) {
+        const lines = src.replace(/\r/g, "").split("\n");
+        const rows = [];
+        let cur = null, inDesc = false;
+        const flush = () => {
+            if (!cur)
+                return;
+            const d = cur.desc.replace(/\?\d{2}/g, " ").replace(/\s+/g, " ").trim();
+            rows.push([cur.date, cur.amount, (d || cur.type).slice(0, 90)]);
+            cur = null;
+        };
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            const m61 = /^:61:(\d{2})(\d{2})(\d{2})(?:\d{4})?(R?)([CD])[A-Z]?([\d,.]+)([A-Z0-9]{0,4})/.exec(line);
+            if (m61) {
+                flush();
+                const amt = parseFloat(m61[6].replace(/\./g, "").replace(",", "."));
+                if (!isFinite(amt)) {
+                    inDesc = false;
+                    continue;
+                }
+                const credit = (m61[5] === "C") !== (m61[4] === "R");
+                cur = { date: "20" + m61[1] + "-" + m61[2] + "-" + m61[3], amount: String(credit ? amt : -amt), desc: "", type: m61[7] || "" };
+                inDesc = false;
+                continue;
+            }
+            if (/^:86:/.test(line)) {
+                if (cur) {
+                    cur.desc += " " + line.slice(4);
+                    inDesc = true;
+                }
+                continue;
+            }
+            if (/^:\d{2}[A-Z]?:/.test(line) || /^-\s*$/.test(line)) {
+                inDesc = false;
+                flush();
+                continue;
+            }
+            if (inDesc && cur)
+                cur.desc += " " + line;
+        }
+        flush();
+        return rows;
+    }
     function StatementImportModal({ onClose, onBack, accounts, pockets, categories, transactions, importTransactions, pocketBalance, addCategory, projects, addProject, payload, rates, baseCurrency }) {
         const activePockets = pockets.filter((p) => !p.archived);
         const [stage, setStage] = useState("file");
         const [pocketId, setPocketId] = useState((payload && payload.presetPocketId) || activePockets[0]?.id || "");
         const [fileName, setFileName] = useState("");
+        const [pasteText, setPasteText] = useState("");
         const [impProject, setImpProject] = useState("");
         const [impPrjNew, setImpPrjNew] = useState(false);
         const [impPrjName, setImpPrjName] = useState("");
@@ -8891,6 +9023,16 @@ window.__K3_START = function () {
             setCols(colCount);
             setMap(det);
             setStage("map");
+        };
+        // Вставлений текст (PDF / MT940) → той самий конвеєр мапінгу колонок
+        const handlePaste = () => {
+            setError("");
+            const grid = parsePastedStatement(pasteText);
+            if (!grid.length) {
+                setError(tr("Не вдалося розпізнати текст. Скопіюйте таблицю операцій із PDF-виписки або вміст MT940-файлу повністю."));
+                return;
+            }
+            adoptParsed(grid, tr("Вставлений текст"));
         };
         const handleFile = async (file) => {
             if (!file)
@@ -9050,17 +9192,20 @@ window.__K3_START = function () {
         };
         const expenseCats = categories.filter((x) => !x.archived && x.type === "expense");
         const incomeCats = categories.filter((x) => !x.archived && x.type === "income");
-        return (React.createElement(Modal, { title: tr("Імпорт виписки (CSV)"), onClose: onClose, onBack: onBack, wide: true },
+        return (React.createElement(Modal, { title: tr("Імпорт виписки"), onClose: onClose, onBack: onBack, wide: true },
             stage === "file" && (React.createElement(React.Fragment, null,
-                React.createElement("p", { className: "text-xs mb-4", style: { color: "var(--text-dim)" } }, tr("Завантажте CSV-виписку з банку — застосунок сам розпізнає колонки й розкладе витрати за категоріями.")),
+                React.createElement("p", { className: "text-xs mb-4", style: { color: "var(--text-dim)" } }, tr("Завантажте CSV- чи Excel-виписку, або вставте текст із PDF чи MT940 — застосунок сам розпізнає операції й розкладе витрати за категоріями.")),
                 React.createElement(Field, { label: tr("Рахунок, куди імпортувати") },
                     React.createElement(PocketSelect, { accounts: accounts, pockets: pockets, value: pocketId, onChange: setPocketId, pocketBalance: pocketBalance })),
-                React.createElement(Field, { label: tr("Файл виписки (CSV)"), error: error },
+                React.createElement(Field, { label: tr("Файл виписки (CSV / Excel)"), error: error },
                     React.createElement("input", { ref: fileRef, type: "file", accept: ".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", onChange: (e) => handleFile(e.target.files && e.target.files[0]), style: { display: "none" } }),
                     React.createElement(Button, { variant: "secondary", className: "w-full", onClick: () => fileRef.current && fileRef.current.click() },
                         React.createElement(ArrowDownRight, { size: 15 }),
                         " ",
-                        fileName || tr("Обрати файл"))))),
+                        fileName || tr("Обрати файл"))),
+                React.createElement(Field, { label: tr("Або вставте текст виписки (PDF / MT940)") },
+                    React.createElement(Textarea, { value: pasteText, onChange: (e) => setPasteText(e.target.value), rows: 6, placeholder: tr("Відкрийте PDF, виділіть увесь текст, скопіюйте і вставте сюди"), "data-pastebox": "1" }),
+                    pasteText.trim() ? React.createElement(Button, { variant: "secondary", className: "w-full mt-2", onClick: handlePaste }, tr("Розпізнати текст")) : null))),
             stage === "map" && (React.createElement(React.Fragment, null,
                 React.createElement("p", { className: "text-xs mb-3", style: { color: "var(--text-dim)" } },
                     fileName,
@@ -9447,8 +9592,8 @@ window.__K3_START = function () {
                         " ",
                         tr("Експорт у CSV"))),
                 React.createElement("p", { className: "text-[0.6875rem] mt-2", style: { color: "var(--text-dim)" } }, tr("Відновлення замінить поточні дані на цьому пристрої. CSV зручний для Excel і аналізу операцій."))),
-            React.createElement(SettingsSection, { icon: ArrowDownRight, title: React.createElement(React.Fragment, null, tr("Імпорт виписки (CSV)")), open: openSec === "sec5", onToggle: () => setOpenSec(openSec === "sec5" ? "" : "sec5") },
-                React.createElement("p", { className: "text-xs mb-3", style: { color: "var(--text-dim)" } }, tr("Завантажте CSV-виписку з банку — застосунок сам розпізнає колонки й розкладе витрати за категоріями.")),
+            React.createElement(SettingsSection, { icon: ArrowDownRight, title: React.createElement(React.Fragment, null, tr("Імпорт виписки")), open: openSec === "sec5", onToggle: () => setOpenSec(openSec === "sec5" ? "" : "sec5") },
+                React.createElement("p", { className: "text-xs mb-3", style: { color: "var(--text-dim)" } }, tr("Завантажте CSV- чи Excel-виписку, або вставте текст із PDF чи MT940 — застосунок сам розпізнає операції й розкладе витрати за категоріями.")),
                 React.createElement(Button, { variant: "secondary", onClick: () => setModal && setModal({ type: "statementImport" }) },
                     React.createElement(ArrowDownRight, { size: 15 }),
                     " ",
