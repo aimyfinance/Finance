@@ -352,7 +352,7 @@ window.__K3_START = function () {
     const TYPE_CHIP = { cash: "Готівка", bank: "Банківські", card: "Картки", deposit: "Депозити", invest: "Інвестиції", other: "Інше" };
     // On touch screens the native HTML5 drag (long-press on a draggable element) hijacks the
     // gesture and fires touchcancel, killing our custom reorder — so draggable is desktop-only.
-    const K3_BUILD = "2026-12-03.1"; // bump on every release; shown in Settings footer
+    const K3_BUILD = "2026-12-11.1"; // bump on every release; shown in Settings footer
     const TOUCH_DEVICE = typeof window !== "undefined" && ("ontouchstart" in window || ((typeof navigator !== "undefined" && navigator.maxTouchPoints) || 0) > 0);
     /* Hold-to-drag reordering (touch + mouse), shared by the home carousel, categories and projects.
        Same approach as the type-chip reordering in AccountsView: a long press "arms" the drag
@@ -8052,7 +8052,7 @@ window.__K3_START = function () {
     }
     // Full-screen coin selector — behaves like a country/city picker: sticky search,
     // "Popular" first, then the full list; live CoinGecko lookup covers every other coin.
-    function CoinPicker({ selected, onPick, onClose }) {
+    function CoinPicker({ selected, onPick, onClose, recent }) {
         const [query, setQuery] = useState("");
         const [remote, setRemote] = useState([]);
         const [searching, setSearching] = useState(false);
@@ -8086,7 +8086,10 @@ window.__K3_START = function () {
         const popular = CRYPTO_COINS.slice(0, 12);
         const rest = CRYPTO_COINS.slice(12).slice().sort((a, b) => a.name.localeCompare(b.name));
         // iOS-menu styled list: symbol-only rows with a check next to the selected coin.
-        const base = popular.concat(rest);
+        // "Нещодавні" монети (останні куплені/продані — передаються ззовні) йдуть
+        // поперед популярних, тож під рукою саме те, чим користувач реально торгує.
+        const rec = (recent || []).filter((c, i, arr) => c && c.id && arr.findIndex((x) => x && x.id === c.id) === i);
+        const base = rec.concat(popular.concat(rest).filter((c) => !rec.some((r) => r.id === c.id)));
         const listed = (selected && !base.some((c) => c.id === selected.id)) ? [selected].concat(base) : base;
         const rows = q ? results : listed;
         const Row = ({ c }) => {
@@ -8193,12 +8196,30 @@ window.__K3_START = function () {
                 " \u00B7 ",
                 tr("різниця — ручні правки кількості або записи в інших гаманцях."))));
     }
-    function CryptoTradeModal({ onClose, payload, editingTx, editCryptoTrade, accounts, pockets, crypto, cryptoWallets, cryptoPrices, rates, tradeCrypto, pocketBalance }) {
+    function CryptoTradeModal({ onClose, payload, editingTx, editCryptoTrade, accounts, pockets, crypto, cryptoWallets, transactions, cryptoPrices, rates, tradeCrypto, pocketBalance }) {
         const held = crypto || [];
         const ed = editingTx || null;
         const [mode, setMode] = useState(ed ? (ed.type === "crypto_buy" ? "buy" : "sell") : ((payload && payload.mode) || "buy"));
         const [coin, setCoin] = useState(() => (ed ? { id: ed.coinId, symbol: ed.coinSymbol || "", name: ed.coinSymbol || ed.coinId } : (held[0] ? { id: held[0].coinId, symbol: held[0].symbol, name: held[0].name } : { id: "tether", symbol: "USDT", name: "Tether" })));
         const [picker, setPicker] = useState(false);
+        // Останні монети цього напрямку: при купівлі — нещодавно куплені,
+        // при продажу — нещодавно продані. Унікальні, найсвіжіші згори, до 6.
+        const recentCoins = (() => {
+            const want = mode === "buy" ? "crypto_buy" : "crypto_sell";
+            const txs = (transactions || []).filter((t) => t.type === want && t.coinId).slice();
+            txs.sort((a, b) => ((b.date || "").localeCompare(a.date || "")) || ((b.createdAt || "").localeCompare(a.createdAt || "")));
+            const out = [], seenC = {};
+            for (let i = 0; i < txs.length && out.length < 6; i++) {
+                const t = txs[i];
+                if (seenC[t.coinId])
+                    continue;
+                seenC[t.coinId] = true;
+                const kn = CRYPTO_COINS.find((c) => c.id === t.coinId);
+                const hd = held.find((h) => h.coinId === t.coinId);
+                out.push({ id: t.coinId, symbol: t.coinSymbol || (hd && hd.symbol) || (kn && kn.symbol) || "?", name: (kn && kn.name) || (hd && hd.name) || t.coinSymbol || t.coinId });
+            }
+            return out;
+        })();
         const activeP = pockets.filter((p) => !p.archived);
         const [pocketId, setPocketId] = useState(ed ? (ed.pocketId || "") : (activeP[0]?.id || ""));
         const [fiat, setFiat] = useState(ed ? String(ed.amount) : "");
@@ -8289,7 +8310,7 @@ window.__K3_START = function () {
             React.createElement(Field, { label: tr("Нотатка (необовʼязково)") },
                 React.createElement(Input, { clearable: true, value: note, onChange: (e) => setNote(e.target.value) })),
             React.createElement(Button, { className: "w-full mt-2", onClick: submit }, ed ? tr("Зберегти зміни") : (mode === "buy" ? tr("Купити") : tr("Продати"))),
-            picker && React.createElement(CoinPicker, { selected: coin, onPick: (x) => { setCoin(x); setPicker(false); setError(""); }, onClose: () => setPicker(false) })));
+            picker && React.createElement(CoinPicker, { selected: coin, recent: recentCoins, onPick: (x) => { setCoin(x); setPicker(false); setError(""); }, onClose: () => setPicker(false) })));
     }
     function WalletDetailModal({ onClose, walletId, cryptoWallets, crypto, cryptoPrices, rates, baseCurrency, setModal, renameCryptoWallet, deleteCryptoWallet }) {
         const wid = walletId || null;
@@ -10230,7 +10251,7 @@ React.createElement(Button, { className: "w-full", onClick: submit }, tr("Збе
             if (modal.type === "cryptoLots")
                 return React.createElement(CryptoLotsModal, { onClose: close, payload: modal.payload, transactions: transactions, cryptoWallets: cryptoWallets, setModal: setModal });
             if (modal.type === "cryptoTrade")
-                return React.createElement(CryptoTradeModal, { onClose: close, payload: modal.payload, editingTx: modal.editTx || null, editCryptoTrade: editCryptoTrade, accounts: accounts, pockets: pockets, crypto: crypto, cryptoWallets: cryptoWallets, cryptoPrices: cryptoPrices, rates: rates, tradeCrypto: tradeCrypto, pocketBalance: pocketBalance });
+                return React.createElement(CryptoTradeModal, { onClose: close, payload: modal.payload, editingTx: modal.editTx || null, editCryptoTrade: editCryptoTrade, accounts: accounts, pockets: pockets, crypto: crypto, cryptoWallets: cryptoWallets, transactions: transactions, cryptoPrices: cryptoPrices, rates: rates, tradeCrypto: tradeCrypto, pocketBalance: pocketBalance });
             if (modal.type === "catBudgets")
                 return React.createElement(CategoryBudgetsModal, { onClose: close, categories: categories, setCategoryBudgets: setCategoryBudgets, baseCurrency: baseCurrency });
             if (modal.type === "catReport")
