@@ -352,7 +352,7 @@ window.__K3_START = function () {
     const TYPE_CHIP = { cash: "Готівка", bank: "Банківські", card: "Картки", deposit: "Депозити", invest: "Інвестиції", other: "Інше" };
     // On touch screens the native HTML5 drag (long-press on a draggable element) hijacks the
     // gesture and fires touchcancel, killing our custom reorder — so draggable is desktop-only.
-    const K3_BUILD = "2026-12-22.2"; // bump on every release; shown in Settings footer
+    const K3_BUILD = "2026-12-23.1"; // bump on every release; shown in Settings footer
     const TOUCH_DEVICE = typeof window !== "undefined" && ("ontouchstart" in window || ((typeof navigator !== "undefined" && navigator.maxTouchPoints) || 0) > 0);
     /* Hold-to-drag reordering (touch + mouse), shared by the home carousel, categories and projects.
        Same approach as the type-chip reordering in AccountsView: a long press "arms" the drag
@@ -2085,6 +2085,8 @@ window.__K3_START = function () {
         "Частково погашена": "Partly repaid",
         "Часті запитання": "FAQ",
         "Отримано в крипті": "Received in crypto",
+        "Редагувати зарахування": "Edit the receipt",
+        "Оцінка на момент зарахування": "Valuation at the time of receipt",
         "Імпорт виписки": "Statement import",
         "Завантажте CSV- чи Excel-виписку, або вставте текст із PDF чи MT940 — застосунок сам розпізнає операції й розкладе витрати за категоріями.": "Upload a CSV or Excel statement, or paste text from a PDF or MT940 — the app detects transactions and categorizes expenses automatically.",
         "Файл виписки (CSV / Excel)": "Statement file (CSV / Excel)",
@@ -4333,12 +4335,16 @@ window.__K3_START = function () {
         };
         // Повна правка купівлі/продажу крипти: відкочуємо старий вплив на портфель
         // і проводимо новий — сума, кількість, рахунок, гаманець, дата, нотатка.
-        const editCryptoTrade = (txId, pocketId, fiatAmount, coinAmount, date, note, walletId) => {
+        const editCryptoTrade = (txId, pocketId, fiatAmount, coinAmount, date, note, walletId, projectId) => {
             const old = transactions.find((t) => t.id === txId);
             if (!old || (old.type !== "crypto_buy" && old.type !== "crypto_sell"))
                 return;
+            // «Початковий залишок»: монета зайшла без руху грошей (pocketId: null).
+            // Такий запис редагується БЕЗ рахунку — інакше збереження привʼязало б
+            // його до рахунку і списало з нього гроші.
+            const opening = old.type === "crypto_buy" && !old.pocketId && !pocketId;
             const pk = pockets.find((p) => p.id === pocketId);
-            if (!pk)
+            if (!pk && !opening)
                 return;
             const wid = walletId || null;
             const oldWid = old.walletId === undefined ? wid : (old.walletId || null);
@@ -4354,7 +4360,8 @@ window.__K3_START = function () {
             let list = adj(crypto, oldWid, -sign * (old.coinAmount || 0));
             list = adj(list, wid, sign * coinAmount);
             list = list.filter((h) => Math.abs(h.amount || 0) > 1e-9);
-            const ntx = stampBV({ ...old, date, amount: Math.round(fiatAmount * 100) / 100, currency: pk.currency, fx: rates[pk.currency] || 1, pocketId, coinAmount, walletId: wid, note: note || "" });
+            const cur2 = opening ? (old.currency || baseCurrency) : pk.currency;
+            const ntx = stampBV({ ...old, date, amount: Math.round(fiatAmount * 100) / 100, currency: cur2, fx: rates[cur2] || 1, pocketId: opening ? null : pocketId, coinAmount, walletId: wid, note: note || "", projectId: projectId === undefined ? (old.projectId || null) : (projectId || null) });
             update({ crypto: list, transactions: transactions.map((t) => (t.id === txId ? ntx : t)) });
             notify(tr("Операцію оновлено"));
         };
@@ -8211,9 +8218,11 @@ window.__K3_START = function () {
                 " \u00B7 ",
                 tr("різниця — ручні правки кількості або записи в інших гаманцях."))));
     }
-    function CryptoTradeModal({ onClose, payload, editingTx, editCryptoTrade, accounts, pockets, crypto, cryptoWallets, transactions, cryptoPrices, rates, tradeCrypto, pocketBalance }) {
+    function CryptoTradeModal({ onClose, payload, editingTx, editCryptoTrade, accounts, pockets, crypto, cryptoWallets, transactions, projects, cryptoPrices, rates, tradeCrypto, pocketBalance }) {
         const held = crypto || [];
         const ed = editingTx || null;
+        // Редагування «Початкового залишку»: без рахунку й суми списання
+        const isOpening = !!(ed && ed.type === "crypto_buy" && !ed.pocketId);
         const [mode, setMode] = useState(ed ? (ed.type === "crypto_buy" ? "buy" : "sell") : ((payload && payload.mode) || "buy"));
         const [coin, setCoin] = useState(() => (ed ? { id: ed.coinId, symbol: ed.coinSymbol || "", name: ed.coinSymbol || ed.coinId } : (held[0] ? { id: held[0].coinId, symbol: held[0].symbol, name: held[0].name } : { id: "tether", symbol: "USDT", name: "Tether" })));
         const [picker, setPicker] = useState(false);
@@ -8241,6 +8250,7 @@ window.__K3_START = function () {
         const [coins, setCoins] = useState(ed ? String(ed.coinAmount) : "");
         const [date, setDate] = useState(ed ? (ed.date || localISODate(new Date())) : localISODate(new Date()));
         const [note, setNote] = useState(ed ? (ed.note || "") : "");
+        const [prjEd, setPrjEd] = useState(ed ? (ed.projectId || "") : "");
         const [error, setError] = useState("");
         const pk = pockets.find((p) => p.id === pocketId);
         const fiatNum = parseFloat(String(fiat).replace(",", ".")) || 0;
@@ -8260,7 +8270,7 @@ window.__K3_START = function () {
             }
         }, [mode]);
         const submit = () => {
-            if (!pocketId || !pk)
+            if (!isOpening && (!pocketId || !pk))
                 return setError(tr("Оберіть рахунок"));
             if (!(fiatNum > 0))
                 return setError(tr("Введіть коректну суму"));
@@ -8270,7 +8280,7 @@ window.__K3_START = function () {
             if (mode === "sell" && coinNum > heldWalletAmt + backEd + 1e-9)
                 return setError(tr("Недостатньо монет у цьому гаманці") + " (" + Math.round((heldWalletAmt + backEd) * 1e8) / 1e8 + " " + (coin ? coin.symbol : "") + ")");
             if (ed) {
-                editCryptoTrade(ed.id, pocketId, Math.round(fiatNum * 100) / 100, coinNum, date, note.trim(), walletSel || null);
+                editCryptoTrade(ed.id, isOpening ? null : pocketId, Math.round(fiatNum * 100) / 100, coinNum, date, note.trim(), walletSel || null, isOpening ? (prjEd || null) : undefined);
                 onClose();
                 return;
             }
@@ -8281,7 +8291,7 @@ window.__K3_START = function () {
         const market = coin && cryptoPrices && cryptoPrices[coin.id] > 0 && pk ? convert(cryptoPrices[coin.id], "USD", pk.currency, rates) : 0;
         const diff = implied > 0 && market > 0 ? (implied / market - 1) * 100 : null;
         const seg = (on) => ({ background: on ? "var(--surface)" : "transparent", color: on ? "var(--text)" : "var(--text-dim)" });
-        return (React.createElement(Modal, { title: ed ? (ed.type === "crypto_buy" ? tr("Редагувати купівлю") : tr("Редагувати продаж")) : tr("Купити / Продати крипто"), onClose: onClose },
+        return (React.createElement(Modal, { title: ed ? (isOpening ? tr("Редагувати зарахування") : (ed.type === "crypto_buy" ? tr("Редагувати купівлю") : tr("Редагувати продаж"))) : tr("Купити / Продати крипто"), onClose: onClose },
             !ed && React.createElement("div", { className: "flex gap-1.5 p-1 rounded-xl mb-3", style: { background: "var(--surface2)" } },
                 React.createElement("button", { onClick: () => { setMode("buy"); setError(""); }, className: "flex-1 px-3 py-2 rounded-lg text-xs font-medium transition", style: seg(mode === "buy") }, tr("Купити")),
                 React.createElement("button", { onClick: () => { setMode("sell"); setError(""); }, className: "flex-1 px-3 py-2 rounded-lg text-xs font-medium transition", style: seg(mode === "sell") }, tr("Продати"))),
@@ -8296,9 +8306,9 @@ window.__K3_START = function () {
                 React.createElement(Select, { "data-twallet": "1", value: walletSel || "", onChange: (e) => { setWalletSel(e.target.value || null); setError(""); } }, (!ed && mode === "sell")
                     ? locations.map((h) => React.createElement("option", { key: h.id, value: h.walletId || "" }, wName(h.walletId) + " \u00B7 " + h.amount + " " + (coin ? coin.symbol : "")))
                     : [React.createElement("option", { key: "__main", value: "" }, tr("Основний"))].concat(wallets.map((w) => React.createElement("option", { key: w.id, value: w.id }, w.name))))) : null,
-            React.createElement(Field, { label: mode === "buy" ? tr("Рахунок списання") : tr("Рахунок зарахування") },
+            !isOpening && React.createElement(Field, { label: mode === "buy" ? tr("Рахунок списання") : tr("Рахунок зарахування") },
                 React.createElement(PocketSelect, { accounts: accounts, pockets: pockets, value: pocketId, onChange: (v) => { setPocketId(v); setError(""); }, tint: mode === "buy" ? "out" : "in", pocketBalance: pocketBalance })),
-            React.createElement(Field, { label: (mode === "buy" ? tr("Сума з рахунку") : tr("Сума на рахунок")) + (pk ? ` (${pk.currency})` : ""), error: error },
+            React.createElement(Field, { label: (isOpening ? tr("Оцінка на момент зарахування") + (ed && ed.currency ? ` (${ed.currency})` : "") : (mode === "buy" ? tr("Сума з рахунку") : tr("Сума на рахунок")) + (pk ? ` (${pk.currency})` : "")), error: error },
                 React.createElement(Input, { type: "number", step: "0.01", value: fiat, onChange: (e) => { setFiat(e.target.value); setError(""); }, placeholder: "0" })),
             React.createElement(Field, { label: (mode === "buy" ? tr("Отримано монет") : tr("Продано монет")) + (coin ? ` (${coin.symbol})` : "") },
                 React.createElement(Input, { type: "number", value: coins, onChange: (e) => { setCoins(e.target.value); setError(""); }, placeholder: tr("напр. 0.5") })),
@@ -8309,7 +8319,7 @@ window.__K3_START = function () {
                     " = ",
                     implied.toFixed(4),
                     " ",
-                    pk ? pk.currency : "",
+                    pk ? pk.currency : (isOpening && ed && ed.currency ? ed.currency : ""),
                     diff != null && React.createElement("span", { style: { color: "var(--text-dim)" } },
                         " \u00B7 ",
                         tr("ринок"),
@@ -8324,6 +8334,10 @@ window.__K3_START = function () {
                 React.createElement(Input, { type: "date", value: date, onChange: (e) => setDate(e.target.value) })),
             React.createElement(Field, { label: tr("Нотатка (необовʼязково)") },
                 React.createElement(Input, { clearable: true, value: note, onChange: (e) => setNote(e.target.value) })),
+            isOpening && (projects || []).filter((x) => !x.archived).length > 0 && React.createElement(Field, { label: tr("Проєкт (необовʼязково)") },
+                React.createElement(Select, { "data-cprj2": "1", value: prjEd, onChange: (e) => setPrjEd(e.target.value) },
+                    React.createElement("option", { value: "" }, tr("— без проєкту —")),
+                    (projects || []).filter((x) => !x.archived).map((x) => React.createElement("option", { key: x.id, value: x.id }, tr(x.name))))),
             React.createElement(Button, { className: "w-full mt-2", onClick: submit }, ed ? tr("Зберегти зміни") : (mode === "buy" ? tr("Купити") : tr("Продати"))),
             picker && React.createElement(CoinPicker, { selected: coin, recent: recentCoins, onPick: (x) => { setCoin(x); setPicker(false); setError(""); }, onClose: () => setPicker(false) })));
     }
@@ -10271,7 +10285,7 @@ React.createElement(Button, { className: "w-full", onClick: submit }, tr("Збе
             if (modal.type === "cryptoLots")
                 return React.createElement(CryptoLotsModal, { onClose: close, payload: modal.payload, transactions: transactions, cryptoWallets: cryptoWallets, setModal: setModal });
             if (modal.type === "cryptoTrade")
-                return React.createElement(CryptoTradeModal, { onClose: close, payload: modal.payload, editingTx: modal.editTx || null, editCryptoTrade: editCryptoTrade, accounts: accounts, pockets: pockets, crypto: crypto, cryptoWallets: cryptoWallets, transactions: transactions, cryptoPrices: cryptoPrices, rates: rates, tradeCrypto: tradeCrypto, pocketBalance: pocketBalance });
+                return React.createElement(CryptoTradeModal, { onClose: close, payload: modal.payload, editingTx: modal.editTx || null, editCryptoTrade: editCryptoTrade, accounts: accounts, pockets: pockets, crypto: crypto, cryptoWallets: cryptoWallets, transactions: transactions, projects: projects, cryptoPrices: cryptoPrices, rates: rates, tradeCrypto: tradeCrypto, pocketBalance: pocketBalance });
             if (modal.type === "catBudgets")
                 return React.createElement(CategoryBudgetsModal, { onClose: close, categories: categories, setCategoryBudgets: setCategoryBudgets, baseCurrency: baseCurrency });
             if (modal.type === "catReport")
